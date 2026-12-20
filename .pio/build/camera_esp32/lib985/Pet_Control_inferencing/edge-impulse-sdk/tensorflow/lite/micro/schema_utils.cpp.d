@@ -1,0 +1,28 @@
+.pio/build/camera_esp32/lib985/Pet_Control_inferencing/edge-impulse-sdk/tensorflow/lite/micro/schema_utils.cpp.o: \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/tensorflow/lite/micro/schema_utils.cpp \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/tensorflow/lite/schema/schema_utils.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/third_party/flatbuffers/include/flatbuffers/flatbuffers.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/third_party/flatbuffers/include/flatbuffers/fb_array.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/third_party/flatbuffers/include/flatbuffers/fb_base.h \
+ /home/user/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32s3/include/newlib/platform_include/assert.h \
+ /home/user/.platformio/packages/framework-arduinoespressif32/tools/sdk/esp32s3/qio_opi/include/sdkconfig.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/third_party/flatbuffers/include/flatbuffers/fb_stl_emulation.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/third_party/flatbuffers/include/flatbuffers/fb_vector.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/third_party/flatbuffers/include/flatbuffers/fb_buffer.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/third_party/flatbuffers/include/flatbuffers/fb_buffer_ref.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/third_party/flatbuffers/include/flatbuffers/fb_verifier.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/third_party/flatbuffers/include/flatbuffers/fb_detached_buffer.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/third_party/flatbuffers/include/flatbuffers/fb_allocator.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/third_party/flatbuffers/include/flatbuffers/fb_default_allocator.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/third_party/flatbuffers/include/flatbuffers/fb_flatbuffer_builder.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/third_party/flatbuffers/include/flatbuffers/fb_string.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/third_party/flatbuffers/include/flatbuffers/fb_struct.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/third_party/flatbuffers/include/flatbuffers/fb_table.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/third_party/flatbuffers/include/flatbuffers/fb_vector_downward.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/tensorflow/lite/schema/schema_generated.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/tensorflow/lite/kernels/internal/compatibility.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/tensorflow/lite/portable_type_to_tflitetype.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/tensorflow/lite/core/c/common.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/tensorflow/lite/core/c/c_api_types.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/tensorflow/lite/kernels/op_macros.h \
+ lib/Pet_Control_inferencing/src/edge-impulse-sdk/tensorflow/lite/micro/debug_log.h
