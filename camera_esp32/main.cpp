@@ -20,8 +20,11 @@
 // Set to 0 once stable to run on live QVGA JPEG frames.
 #define TEST_DUMMY_INFERENCE 1
 
-constexpr const char *ssid = "WiFi-2.4-2665";
-constexpr const char *password = "FC4BCE6BAF";
+//constexpr const char *ssid = "WiFi-2.4-2665";
+//constexpr const char *password = "FC4BCE6BAF";
+constexpr const char *ssid = "Ziggo4754005";
+constexpr const char *password = "xk8tzu6upfpxaDja";
+
 
 void startCameraServer();
 void setupLedFlash(int pin);

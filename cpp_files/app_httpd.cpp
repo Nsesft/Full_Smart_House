@@ -22,7 +22,7 @@
 #define CONFIG_LED_MAX_INTENSITY 255
 
 int led_duty = 0;
-bool isStreaming = false;
+volatile bool isStreaming = false;
 #endif
 
 typedef struct
@@ -34,7 +34,7 @@ typedef struct
 #define PART_BOUNDARY "123456789000000000000987654321"
 static const char *_STREAM_CONTENT_TYPE = "multipart/x-mixed-replace;boundary=" PART_BOUNDARY;
 static const char *_STREAM_BOUNDARY = "\r\n--" PART_BOUNDARY "\r\n";
-static const char *_STREAM_PART = "Content-Type: image/jpeg\r\nContent-Length: %u\r\nX-Timestamp: %d.%06d\r\n\r\n";
+static const char *_STREAM_PART = "Content-Type: image/jpeg\r\nContent-Length: %u\r\nX-Timestamp: %lld.%06ld\r\n\r\n";
 
 httpd_handle_t stream_httpd = NULL;
 httpd_handle_t camera_httpd = NULL;
@@ -101,7 +101,8 @@ void enable_led(bool en)
     {
         duty = CONFIG_LED_MAX_INTENSITY;
     }
-#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+#if (defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3) || \
+    (defined(ESP_IDF_VERSION_MAJOR) && ESP_IDF_VERSION_MAJOR >= 5)
     ledcWrite(LED_GPIO_NUM, duty);
 #else
     ledcWrite(LED_LEDC_CHANNEL, duty);
@@ -130,7 +131,9 @@ static esp_err_t bmp_handler(httpd_req_t *req)
     httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
 
     char ts[32];
-    snprintf(ts, 32, "%ld.%06ld", fb->timestamp.tv_sec, fb->timestamp.tv_usec);
+    snprintf(ts, sizeof(ts), "%lld.%06ld",
+             static_cast<long long>(fb->timestamp.tv_sec),
+             static_cast<long>(fb->timestamp.tv_usec));
     httpd_resp_set_hdr(req, "X-Timestamp", (const char *)ts);
 
     uint8_t *buf = NULL;
@@ -195,7 +198,9 @@ static esp_err_t capture_handler(httpd_req_t *req)
     httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
 
     char ts[32];
-    snprintf(ts, 32, "%ld.%06ld", fb->timestamp.tv_sec, fb->timestamp.tv_usec);
+    snprintf(ts, sizeof(ts), "%lld.%06ld",
+             static_cast<long long>(fb->timestamp.tv_sec),
+             static_cast<long>(fb->timestamp.tv_usec));
     httpd_resp_set_hdr(req, "X-Timestamp", (const char *)ts);
 
 #if ARDUHAL_LOG_LEVEL >= ARDUHAL_LOG_LEVEL_INFO
@@ -232,13 +237,15 @@ static esp_err_t stream_handler(httpd_req_t *req)
     esp_err_t res = ESP_OK;
     size_t _jpg_buf_len = 0;
     uint8_t *_jpg_buf = NULL;
-    char *part_buf[128];
+    char part_buf[128];
 
+#if ARDUHAL_LOG_LEVEL >= ARDUHAL_LOG_LEVEL_INFO
     static int64_t last_frame = 0;
     if (!last_frame)
     {
         last_frame = esp_timer_get_time();
     }
+#endif
 
     res = httpd_resp_set_type(req, _STREAM_CONTENT_TYPE);
     if (res != ESP_OK)
@@ -289,8 +296,11 @@ static esp_err_t stream_handler(httpd_req_t *req)
         }
         if (res == ESP_OK)
         {
-            size_t hlen = snprintf((char *)part_buf, 128, _STREAM_PART, _jpg_buf_len, _timestamp.tv_sec, _timestamp.tv_usec);
-            res = httpd_resp_send_chunk(req, (const char *)part_buf, hlen);
+            size_t hlen = snprintf(part_buf, sizeof(part_buf), _STREAM_PART,
+                                   _jpg_buf_len,
+                                   static_cast<long long>(_timestamp.tv_sec),
+                                   static_cast<long>(_timestamp.tv_usec));
+            res = httpd_resp_send_chunk(req, part_buf, hlen);
         }
         if (res == ESP_OK)
         {
@@ -312,10 +322,10 @@ static esp_err_t stream_handler(httpd_req_t *req)
             log_e("Send frame failed");
             break;
         }
+#if ARDUHAL_LOG_LEVEL >= ARDUHAL_LOG_LEVEL_INFO
         int64_t fr_end = esp_timer_get_time();
         int64_t frame_time = (fr_end - last_frame) / 1000;
         last_frame = fr_end;
-#if ARDUHAL_LOG_LEVEL >= ARDUHAL_LOG_LEVEL_INFO
         uint32_t avg_frame_time = ra_filter_run(&ra_filter, (int)frame_time);
         log_i("MJPG: %uB %ums (%.1ffps), AVG: %ums (%.1ffps)",
               (uint32_t)(_jpg_buf_len),
@@ -663,7 +673,8 @@ void startCameraServer()
 void setupLedFlash(int pin)
 {
 #if CONFIG_LED_ILLUMINATOR_ENABLED
-#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+#if (defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3) || \
+    (defined(ESP_IDF_VERSION_MAJOR) && ESP_IDF_VERSION_MAJOR >= 5)
     ledcAttach(pin, 5000, 8);
 #else
     ledcSetup(LED_LEDC_CHANNEL, 5000, 8);
