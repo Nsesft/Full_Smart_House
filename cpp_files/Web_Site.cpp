@@ -9,7 +9,7 @@ constexpr char* password = "xk8tzu6upfpxaDja";
 //constexpr char* ssid = "WiFi-2.4-2665";
 //constexpr char* password = "FC4BCE6BAF";
 
-const char* serverURL = "https://rftleajtbfjouemmqozb.supabase.co/rest/v1/";
+const char* serverURL = "https://rftleajtbfjouemmqozb.supabase.co";
 const char* supabaseKey = "sb_publishable_jbp0lP1iz7nh50Qmct9npQ_BY47aj6l";
 
 const unsigned long sendInterval = 5000;
