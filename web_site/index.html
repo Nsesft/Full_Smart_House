@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Room Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <div>
+        <h1>Smart Room Control</h1>
+        <p id="status-text" class="muted">Connecting to Supabase...</p>
+      </div>
+      <span id="connection-badge" class="badge">Live</span>
+    </header>
+
+    <section class="grid-2">
+      <article class="card">
+        <span class="label">Temperature</span>
+        <div id="temp-value" class="value">-- °C</div>
+        <span id="temp-time" class="sub">Waiting for data</span>
+      </article>
+
+      <article class="card">
+        <span class="label">Humidity</span>
+        <div id="humidity-value" class="value">-- %</div>
+        <span class="sub">DHT11 sensor</span>
+      </article>
+    </section>
+
+    <section class="card camera-card">
+      <div class="control-row">
+        <div>
+          <h2>ESP32-S3 Camera</h2>
+          <p id="camera-status-text" class="muted">Connecting to stream...</p>
+        </div>
+        <div class="button-group">
+          <button id="btn-cam-stream" class="btn btn-accent" type="button">Live Stream</button>
+          <button id="btn-cam-snap" class="btn btn-secondary" type="button">Snapshot</button>
+          <button id="btn-cam-reload" class="btn btn-secondary" type="button">Reconnect</button>
+        </div>
+      </div>
+
+      <div class="camera-frame">
+        <img
+          id="camera-feed"
+          src=""
+          alt="ESP32-S3 camera feed"
+          referrerpolicy="no-referrer"
+        />
+        <div id="camera-fallback" class="camera-fallback" hidden>
+          Camera stream unavailable. Check that the ESP32-S3 is on the same Wi-Fi network and port 81 is reachable.
+        </div>
+      </div>
+
+      <div class="camera-meta">
+        <span id="camera-host-text" class="sub">Target: http://192.168.129.126:81/stream</span>
+        <span id="camera-mode-text" class="sub">Mode: MJPEG Stream</span>
+      </div>
+    </section>
+
+    <section class="card controls-card">
+      <div class="control-row">
+        <div>
+          <h2>Room Light</h2>
+          <p id="light-state-text" class="muted">Current state: OFF</p>
+        </div>
+        <div class="button-group">
+          <button id="btn-light-on" class="btn btn-primary" type="button">Light ON</button>
+          <button id="btn-light-off" class="btn btn-secondary" type="button">Light OFF</button>
+        </div>
+      </div>
+
+      <hr class="divider" />
+
+      <div class="control-row">
+        <div>
+          <h2>Auto-On Next Door Open</h2>
+          <p id="armed-status-text" class="muted">
+            Disarmed — push the button to turn the light ON after the first time the door opens.
+          </p>
+        </div>
+        <button id="btn-arm-door" class="btn btn-accent" type="button">
+          Arm for Next Door Open
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
