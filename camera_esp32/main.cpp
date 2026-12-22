@@ -16,15 +16,11 @@
 #define LED_GPIO_NUM 4
 #endif
 
-// Set to 1 to verify Edge Impulse init/inference on a zeroed PSRAM buffer first.
-// Set to 0 once stable to run on live QVGA JPEG frames.
-#define TEST_DUMMY_INFERENCE 1
+// Set to 0 to run on live QVGA JPEG frames (1 is for zeroed PSRAM smoke test).
+#define TEST_DUMMY_INFERENCE 0
 
-//constexpr const char *ssid = "WiFi-2.4-2665";
-//constexpr const char *password = "FC4BCE6BAF";
 constexpr const char *ssid = "Ziggo4754005";
 constexpr const char *password = "xk8tzu6upfpxaDja";
-
 
 void startCameraServer();
 void setupLedFlash(int pin);
@@ -75,7 +71,6 @@ static bool ensure_psram_buf(uint8_t **buf, size_t *cap, size_t needed) {
   if (needed == 0) {
     return false;
   }
-  // Pad by 256 bytes and align to 32 bytes to guard against decoder/DMA edge writes.
   const size_t padded = ((needed + 256 + 31) / 32) * 32;
   if (*buf != nullptr && padded <= *cap) {
     return true;
@@ -230,7 +225,6 @@ static void runCatDetectionOnce() {
 
 static void detectionTask(void *arg) {
   (void)arg;
-  // Let Wi-Fi, mDNS, and HTTP servers settle before first model init.
   vTaskDelay(pdMS_TO_TICKS(2000));
 
   for (;;) {

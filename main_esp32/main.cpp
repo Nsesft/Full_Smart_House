@@ -9,31 +9,20 @@ Distance_Sensor distance_sensor;
 Web_Site web_site;
 DHT_Sensor dht_sensor;
 
-bool door_is_open;
+bool door_is_open = false;
 
 void setup() {
-    	Serial.begin(115200);
+	Serial.begin(115200);
 	web_site.begin();
 	dht_sensor.begin();
-        distance_sensor.begin();
+	distance_sensor.begin();
 	remote_control.begin();
 }
 
 void loop() {
-	if (distance_sensor.read_distance() <=20) {
-		door_is_open = true;
-	}
-	
-	else {
-		door_is_open = false;
-	}
-		
+	door_is_open = (distance_sensor.read_distance() <= 20);
 
-
-	web_site.send_data(dht_sensor);	
+	web_site.send_data(dht_sensor);
 	web_site.sync_light_control(remote_control, door_is_open);
-	
 	remote_control.remote_control_actions();
-
-	//Serial.println(web_site.get_real_time());
 }

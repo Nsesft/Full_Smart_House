@@ -7,8 +7,6 @@
 namespace {
 constexpr char* WIFI_SSID = "Ziggo4754005";
 constexpr char* WIFI_PASSWORD = "xk8tzu6upfpxaDja";
-// constexpr char* WIFI_SSID = "WiFi-2.4-2665";
-// constexpr char* WIFI_PASSWORD = "FC4BCE6BAF";
 
 constexpr char* SUPABASE_URL = "https://rftleajtbfjouemmqozb.supabase.co";
 constexpr char* SUPABASE_KEY = "sb_publishable_jbp0lP1iz7nh50Qmct9npQ_BY47aj6l";
@@ -93,8 +91,9 @@ void Web_Site::send_data(DHT_Sensor& dht_sensor) {
 		return;
 	}
 
-	float temperature = 99.0/*dht_sensor.read_temperature()*/;
-	float humidity = 99.0/*dht_sensor.read_humidity()*/;
+	// Switch back to dht_sensor.read_temperature() / read_humidity() once UI is verified.
+	float temperature = 99.0;
+	float humidity = 99.0;
 
 	if (isnan(temperature) || isnan(humidity)) {
 		Serial.println("DHT read failed (NaN); skipping POST");
