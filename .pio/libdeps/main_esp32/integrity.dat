@@ -1,0 +1,9 @@
+teckel12/NewPing @ ^1.9.7
+WiFi
+DIYables_IRcontroller
+madhephaestus/ESP32Servo @ ^3.0.5
+adafruit/Adafruit Unified Sensor @ ^1.1.14
+mathieucarbou/AsyncTCP @ ^3.3.2
+Arduino-IRremote
+mathieucarbou/ESPAsyncWebServer @ ^3.6.0
+adafruit/DHT sensor library @ ^1.4.6

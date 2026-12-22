@@ -4,13 +4,13 @@
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 
-//constexpr char* ssid = "Ziggo4754005";
-//constexpr char* password = "xk8tzu6upfpxaDja";
-constexpr char* ssid = "WiFi-2.4-2665";
-constexpr char* password = "FC4BCE6BAF";
+constexpr char* ssid = "Ziggo4754005";
+constexpr char* password = "xk8tzu6upfpxaDja";
+//constexpr char* ssid = "WiFi-2.4-2665";
+//constexpr char* password = "FC4BCE6BAF";
 
-const char* serverURL = "https://rbsxnxmmondbvdcjwixd.supabase.co/rest/v1/";
-const char* supabaseKey = "sb_publishable_cqYc9Qoy0VPw6H-4jeXbCQ_w4J5qiUX";
+const char* serverURL = "https://rftleajtbfjouemmqozb.supabase.co/rest/v1/";
+const char* supabaseKey = "sb_publishable_jbp0lP1iz7nh50Qmct9npQ_BY47aj6l";
 
 const unsigned long sendInterval = 5000;
 const unsigned long pollInterval = 2000;
@@ -53,8 +53,8 @@ void Web_Site::send_data(DHT_Sensor& dht_sensor) {
 			return;
 		}
 
-		float temperature = dht_sensor.read_temperature();
-		float humidity = dht_sensor.read_humidity();
+		float temperature = /*dht_sensor.read_temperature()*/99.0;
+		float humidity = /*dht_sensor.read_humidity()*/99.0;
 
 		String json = "{";
 		json += "\"temperature\":" + String(temperature, 2) + ",";

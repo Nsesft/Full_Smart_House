@@ -5,7 +5,7 @@
 
 class IR_Remote_Control {
         private:
-                constexpr int8_t IR_Receiver_Pin = 32;
+                static constexpr uint8_t IR_Receiver_Pin = 32;
 
                 Servo_Motor servo_motor_to_off;
                 Servo_Motor servo_motor_to_on;
