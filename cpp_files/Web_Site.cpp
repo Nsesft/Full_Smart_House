@@ -4,26 +4,64 @@
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 
-constexpr char* ssid = "Ziggo4754005";
-constexpr char* password = "xk8tzu6upfpxaDja";
-//constexpr char* ssid = "WiFi-2.4-2665";
-//constexpr char* password = "FC4BCE6BAF";
+namespace {
+constexpr char* WIFI_SSID = "Ziggo4754005";
+constexpr char* WIFI_PASSWORD = "xk8tzu6upfpxaDja";
+// constexpr char* WIFI_SSID = "WiFi-2.4-2665";
+// constexpr char* WIFI_PASSWORD = "FC4BCE6BAF";
 
-const char* serverURL = "https://rftleajtbfjouemmqozb.supabase.co";
-const char* supabaseKey = "sb_publishable_jbp0lP1iz7nh50Qmct9npQ_BY47aj6l";
+constexpr char* SUPABASE_URL = "https://rftleajtbfjouemmqozb.supabase.co";
+constexpr char* SUPABASE_KEY = "sb_publishable_jbp0lP1iz7nh50Qmct9npQ_BY47aj6l";
 
-const unsigned long sendInterval = 5000;
-const unsigned long pollInterval = 2000;
+constexpr unsigned long SEND_INTERVAL_MS = 5000;
+constexpr unsigned long POLL_INTERVAL_MS = 2000;
+
+void configureSupabaseHeaders(HTTPClient& http, bool preferMinimal = false) {
+	http.addHeader("Content-Type", "application/json");
+	http.addHeader("apikey", SUPABASE_KEY);
+	http.addHeader("Authorization", String("Bearer ") + SUPABASE_KEY);
+	if (preferMinimal) {
+		http.addHeader("Prefer", "return=minimal");
+	}
+}
+
+bool extractJsonBool(const String& payload, const char* key, bool fallback) {
+	String needle = String("\"") + key + "\"";
+	int keyPos = payload.indexOf(needle);
+	if (keyPos == -1) {
+		return fallback;
+	}
+	int colonPos = payload.indexOf(":", keyPos + needle.length());
+	if (colonPos == -1) {
+		return fallback;
+	}
+	String afterColon = payload.substring(colonPos + 1);
+	afterColon.trim();
+	if (afterColon.startsWith("true")) {
+		return true;
+	}
+	if (afterColon.startsWith("false")) {
+		return false;
+	}
+	return fallback;
+}
+}  // namespace
 
 void Web_Site::begin() {
 	Serial.println();
 	Serial.print("Connecting to WiFi");
 
-	WiFi.begin(ssid, password);
+	WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
-	while (WiFi.status() != WL_CONNECTED) {
+	unsigned long startAttempt = millis();
+	while (WiFi.status() != WL_CONNECTED && millis() - startAttempt < 30000) {
 		delay(500);
 		Serial.print(".");
+	}
+
+	if (WiFi.status() != WL_CONNECTED) {
+		Serial.println("\nWiFi connection timed out!");
+		return;
 	}
 
 	Serial.println("\nWiFi connected!");
@@ -45,50 +83,61 @@ void Web_Site::begin() {
 void Web_Site::send_data(DHT_Sensor& dht_sensor) {
 	static unsigned long lastSend = 0;
 
-	if (millis() - lastSend >= sendInterval) {
-		lastSend = millis();
-
-		if (WiFi.status() != WL_CONNECTED) {
-			Serial.println("WiFi disconnected");
-			return;
-		}
-
-		float temperature = /*dht_sensor.read_temperature()*/99.0;
-		float humidity = /*dht_sensor.read_humidity()*/99.0;
-
-		String json = "{";
-		json += "\"temperature\":" + String(temperature, 2) + ",";
-		json += "\"humidity\":" + String(humidity, 2);
-		json += "}";
-
-		WiFiClientSecure client;
-		client.setInsecure();
-
-		HTTPClient http;
-		String endpoint = String(serverURL) + "sensor_data";
-
-		http.begin(client, endpoint);
-		http.addHeader("Content-Type", "application/json");
-		http.addHeader("apikey", supabaseKey);
-		http.addHeader("Prefer", "return=minimal");
-
-		int httpCode = http.POST(json);
-
-		Serial.print("HTTP status: ");
-		Serial.println(httpCode);
-
-		if (httpCode > 0) {
-			String response = http.getString();
-			if (response.length() > 0) {
-				Serial.println(response);
-			}
-		} else {
-			Serial.print("POST failed: ");
-			Serial.println(http.errorToString(httpCode));
-		}
-
-		http.end();
+	if (millis() - lastSend < SEND_INTERVAL_MS) {
+		return;
 	}
+	lastSend = millis();
+
+	if (WiFi.status() != WL_CONNECTED) {
+		Serial.println("WiFi disconnected");
+		return;
+	}
+
+	float temperature = dht_sensor.read_temperature();
+	float humidity = dht_sensor.read_humidity();
+
+	if (isnan(temperature) || isnan(humidity)) {
+		Serial.println("DHT read failed (NaN); skipping POST");
+		return;
+	}
+
+	String timestamp = get_real_time();
+	String json = "{";
+	json += "\"temperature\":" + String(temperature, 2) + ",";
+	json += "\"humidity\":" + String(humidity, 2);
+	if (timestamp.length() > 0) {
+		json += ",\"recorded_at\":\"" + timestamp + "\"";
+	}
+	json += "}";
+
+	WiFiClientSecure client;
+	client.setInsecure();
+
+	HTTPClient http;
+	String endpoint = String(SUPABASE_URL) + "/rest/v1/sensor_data";
+
+	if (!http.begin(client, endpoint)) {
+		Serial.println("HTTP begin failed for sensor_data");
+		return;
+	}
+
+	configureSupabaseHeaders(http, true);
+	int httpCode = http.POST(json);
+
+	Serial.print("HTTP status: ");
+	Serial.println(httpCode);
+
+	if (httpCode > 0) {
+		String response = http.getString();
+		if (response.length() > 0) {
+			Serial.println(response);
+		}
+	} else {
+		Serial.print("POST failed: ");
+		Serial.println(http.errorToString(httpCode));
+	}
+
+	http.end();
 }
 
 void Web_Site::set_light_and_disarm_door(bool light_on, bool arm_on_door_open) {
@@ -101,7 +150,7 @@ void Web_Site::set_light_and_disarm_door(bool light_on, bool arm_on_door_open) {
 	client.setInsecure();
 
 	HTTPClient http;
-	String endpoint = String(serverURL) + "light_control?id=eq.1";
+	String endpoint = String(SUPABASE_URL) + "/rest/v1/light_control?id=eq.1";
 
 	String body = "{\"light_on\":";
 	body += (light_on ? "true" : "false");
@@ -109,14 +158,20 @@ void Web_Site::set_light_and_disarm_door(bool light_on, bool arm_on_door_open) {
 	body += (arm_on_door_open ? "true" : "false");
 	body += "}";
 
-	http.begin(client, endpoint);
-	http.addHeader("Content-Type", "application/json");
-	http.addHeader("apikey", supabaseKey);
-	http.addHeader("Prefer", "return=minimal");
+	if (!http.begin(client, endpoint)) {
+		Serial.println("HTTP begin failed for light_control PATCH");
+		return;
+	}
 
+	configureSupabaseHeaders(http, true);
 	int httpCode = http.PATCH(body);
 	Serial.print("Light control PATCH status: ");
 	Serial.println(httpCode);
+
+	if (httpCode <= 0) {
+		Serial.print("PATCH failed: ");
+		Serial.println(http.errorToString(httpCode));
+	}
 
 	http.end();
 }
@@ -136,7 +191,7 @@ void Web_Site::sync_light_control(IR_Remote_Control& remote_control, bool door_o
 		return;
 	}
 
-	if (millis() - lastPoll < pollInterval) {
+	if (millis() - lastPoll < POLL_INTERVAL_MS) {
 		return;
 	}
 	lastPoll = millis();
@@ -150,32 +205,20 @@ void Web_Site::sync_light_control(IR_Remote_Control& remote_control, bool door_o
 	client.setInsecure();
 
 	HTTPClient http;
-	String endpoint = String(serverURL) + "light_control?id=eq.1&select=light_on,arm_on_door_open";
+	String endpoint = String(SUPABASE_URL) + "/rest/v1/light_control?id=eq.1&select=light_on,arm_on_door_open";
 
-	http.begin(client, endpoint);
-	http.addHeader("apikey", supabaseKey);
+	if (!http.begin(client, endpoint)) {
+		Serial.println("HTTP begin failed for light_control GET");
+		return;
+	}
 
+	configureSupabaseHeaders(http, false);
 	int httpCode = http.GET();
 
 	if (httpCode == HTTP_CODE_OK) {
 		String payload = http.getString();
-
-		int lightPos = payload.indexOf("\"light_on\"");
-		bool desiredLightOn = lastLightState;
-		if (lightPos != -1) {
-			int colonPos = payload.indexOf(":", lightPos);
-			String afterColon = payload.substring(colonPos + 1);
-			afterColon.trim();
-			desiredLightOn = afterColon.startsWith("true");
-		}
-
-		int armPos = payload.indexOf("\"arm_on_door_open\"");
-		if (armPos != -1) {
-			int colonPos = payload.indexOf(":", armPos);
-			String afterColon = payload.substring(colonPos + 1);
-			afterColon.trim();
-			armedForDoorOpen = afterColon.startsWith("true");
-		}
+		bool desiredLightOn = extractJsonBool(payload, "light_on", lastLightState);
+		armedForDoorOpen = extractJsonBool(payload, "arm_on_door_open", armedForDoorOpen);
 
 		if (!hasSyncedOnce) {
 			lastLightState = desiredLightOn;
