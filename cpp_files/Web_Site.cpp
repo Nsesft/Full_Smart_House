@@ -93,8 +93,8 @@ void Web_Site::send_data(DHT_Sensor& dht_sensor) {
 		return;
 	}
 
-	float temperature = dht_sensor.read_temperature();
-	float humidity = dht_sensor.read_humidity();
+	float temperature = 99.0/*dht_sensor.read_temperature()*/;
+	float humidity = 99.0/*dht_sensor.read_humidity()*/;
 
 	if (isnan(temperature) || isnan(humidity)) {
 		Serial.println("DHT read failed (NaN); skipping POST");
