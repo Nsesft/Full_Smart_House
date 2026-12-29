@@ -56,7 +56,7 @@ function setCameraStream() {
 
   if (isHttpsMixedContentRisk(CAMERA_STREAM_URL)) {
     cameraFallbackEl.hidden = false;
-    cameraStatusTextEl.textContent = "Blocked by HTTPS Mixed Content (use local HTTP)";
+    cameraStatusTextEl.textContent = "Blocked by HTTPS Mixed Content (use local HTTP or ?cam=https://...)";
     return;
   }
 
@@ -72,7 +72,7 @@ function setCameraSnapshot() {
 
   if (isHttpsMixedContentRisk(CAMERA_CAPTURE_URL)) {
     cameraFallbackEl.hidden = false;
-    cameraStatusTextEl.textContent = "Blocked by HTTPS Mixed Content (use local HTTP)";
+    cameraStatusTextEl.textContent = "Blocked by HTTPS Mixed Content (use local HTTP or ?cam=https://...)";
     return;
   }
 
