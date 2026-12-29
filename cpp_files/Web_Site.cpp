@@ -26,24 +26,16 @@ void configureSupabaseHeaders(HTTPClient& http, bool preferMinimal = false) {
 bool extractJsonBool(const String& payload, const char* key, bool fallback) {
 	String needle = String("\"") + key + "\"";
 	int keyPos = payload.indexOf(needle);
-	if (keyPos == -1) {
-		return fallback;
-	}
+	if (keyPos == -1) return fallback;
 	int colonPos = payload.indexOf(":", keyPos + needle.length());
-	if (colonPos == -1) {
-		return fallback;
-	}
+	if (colonPos == -1) return fallback;
 	String afterColon = payload.substring(colonPos + 1);
 	afterColon.trim();
-	if (afterColon.startsWith("true")) {
-		return true;
-	}
-	if (afterColon.startsWith("false")) {
-		return false;
-	}
+	if (afterColon.startsWith("true")) return true;
+	if (afterColon.startsWith("false")) return false;
 	return fallback;
 }
-}  // namespace
+}
 
 void Web_Site::begin() {
 	Serial.println();
@@ -66,7 +58,7 @@ void Web_Site::begin() {
 	Serial.print("IP address: ");
 	Serial.println(WiFi.localIP());
 
-	configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "pool.ntp.org", "time.nist.gov");
+	configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", "pool.org", "time.nist.gov");
 
 	struct tm timeinfo;
 	int retries = 0;
@@ -80,10 +72,7 @@ void Web_Site::begin() {
 
 void Web_Site::send_data(DHT_Sensor& dht_sensor) {
 	static unsigned long lastSend = 0;
-
-	if (millis() - lastSend < SEND_INTERVAL_MS) {
-		return;
-	}
+	if (millis() - lastSend < SEND_INTERVAL_MS) return;
 	lastSend = millis();
 
 	if (WiFi.status() != WL_CONNECTED) {
@@ -91,10 +80,8 @@ void Web_Site::send_data(DHT_Sensor& dht_sensor) {
 		return;
 	}
 
-	// Switch back to dht_sensor.read_temperature() / read_humidity() once UI is verified.
 	float temperature = 99.0;
 	float humidity = 99.0;
-
 	if (isnan(temperature) || isnan(humidity)) {
 		Serial.println("DHT read failed (NaN); skipping POST");
 		return;
@@ -114,7 +101,6 @@ void Web_Site::send_data(DHT_Sensor& dht_sensor) {
 
 	HTTPClient http;
 	String endpoint = String(SUPABASE_URL) + "/rest/v1/sensor_data";
-
 	if (!http.begin(client, endpoint)) {
 		Serial.println("HTTP begin failed for sensor_data");
 		return;
@@ -122,20 +108,15 @@ void Web_Site::send_data(DHT_Sensor& dht_sensor) {
 
 	configureSupabaseHeaders(http, true);
 	int httpCode = http.POST(json);
-
 	Serial.print("HTTP status: ");
 	Serial.println(httpCode);
-
 	if (httpCode > 0) {
 		String response = http.getString();
-		if (response.length() > 0) {
-			Serial.println(response);
-		}
+		if (response.length() > 0) Serial.println(response);
 	} else {
 		Serial.print("POST failed: ");
 		Serial.println(http.errorToString(httpCode));
 	}
-
 	http.end();
 }
 
@@ -150,7 +131,6 @@ void Web_Site::set_light_and_disarm_door(bool light_on, bool arm_on_door_open) {
 
 	HTTPClient http;
 	String endpoint = String(SUPABASE_URL) + "/rest/v1/light_control?id=eq.1";
-
 	String body = "{\"light_on\":";
 	body += (light_on ? "true" : "false");
 	body += ",\"arm_on_door_open\":";
@@ -166,12 +146,10 @@ void Web_Site::set_light_and_disarm_door(bool light_on, bool arm_on_door_open) {
 	int httpCode = http.PATCH(body);
 	Serial.print("Light control PATCH status: ");
 	Serial.println(httpCode);
-
 	if (httpCode <= 0) {
 		Serial.print("PATCH failed: ");
 		Serial.println(http.errorToString(httpCode));
 	}
-
 	http.end();
 }
 
@@ -190,9 +168,7 @@ void Web_Site::sync_light_control(IR_Remote_Control& remote_control, bool door_o
 		return;
 	}
 
-	if (millis() - lastPoll < POLL_INTERVAL_MS) {
-		return;
-	}
+	if (millis() - lastPoll < POLL_INTERVAL_MS) return;
 	lastPoll = millis();
 
 	if (WiFi.status() != WL_CONNECTED) {
@@ -205,7 +181,6 @@ void Web_Site::sync_light_control(IR_Remote_Control& remote_control, bool door_o
 
 	HTTPClient http;
 	String endpoint = String(SUPABASE_URL) + "/rest/v1/light_control?id=eq.1&select=light_on,arm_on_door_open";
-
 	if (!http.begin(client, endpoint)) {
 		Serial.println("HTTP begin failed for light_control GET");
 		return;
@@ -213,7 +188,6 @@ void Web_Site::sync_light_control(IR_Remote_Control& remote_control, bool door_o
 
 	configureSupabaseHeaders(http, false);
 	int httpCode = http.GET();
-
 	if (httpCode == HTTP_CODE_OK) {
 		String payload = http.getString();
 		bool desiredLightOn = extractJsonBool(payload, "light_on", lastLightState);
@@ -239,18 +213,15 @@ void Web_Site::sync_light_control(IR_Remote_Control& remote_control, bool door_o
 		Serial.print("Light control GET failed: ");
 		Serial.println(http.errorToString(httpCode));
 	}
-
 	http.end();
 }
 
 String Web_Site::get_real_time() {
 	struct tm timeinfo;
-
 	if (getLocalTime(&timeinfo)) {
 		char buf[32];
 		strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%S%z", &timeinfo);
 		return String(buf);
 	}
-
 	return "";
 }

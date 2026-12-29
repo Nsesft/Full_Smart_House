@@ -6,15 +6,15 @@
 #include "esp32-hal-ledc.h"
 #include "sdkconfig.h"
 #include "camera_index.h"
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
 
 #if defined(ARDUINO_ARCH_ESP32) && defined(CONFIG_ARDUHAL_ESP_LOG)
 #include "esp32-hal-log.h"
 #endif
 
-// Disabled to avoid competing memory/stack overhead with Edge Impulse
 #define CONFIG_ESP_FACE_DETECT_ENABLED 0
 #define CONFIG_ESP_FACE_RECOGNITION_ENABLED 0
-
 #define CONFIG_LED_ILLUMINATOR_ENABLED 1
 
 #if CONFIG_LED_ILLUMINATOR_ENABLED
@@ -24,6 +24,24 @@
 int led_duty = 0;
 volatile bool isStreaming = false;
 #endif
+
+extern SemaphoreHandle_t cam_mutex;
+
+namespace {
+struct CamMutexGuard {
+    bool locked = false;
+    explicit CamMutexGuard(TickType_t timeout = pdMS_TO_TICKS(1000)) {
+        if (cam_mutex != nullptr) {
+            locked = (xSemaphoreTake(cam_mutex, timeout) == pdTRUE);
+        }
+    }
+    ~CamMutexGuard() {
+        if (locked && cam_mutex != nullptr) {
+            xSemaphoreGive(cam_mutex);
+        }
+    }
+};
+}
 
 typedef struct
 {
@@ -118,6 +136,7 @@ static esp_err_t bmp_handler(httpd_req_t *req)
 #if ARDUHAL_LOG_LEVEL >= ARDUHAL_LOG_LEVEL_INFO
     uint64_t fr_start = esp_timer_get_time();
 #endif
+    CamMutexGuard guard;
     fb = esp_camera_fb_get();
     if (!fb)
     {
@@ -176,6 +195,8 @@ static esp_err_t capture_handler(httpd_req_t *req)
 #if ARDUHAL_LOG_LEVEL >= ARDUHAL_LOG_LEVEL_INFO
     int64_t fr_start = esp_timer_get_time();
 #endif
+
+    CamMutexGuard guard;
 
 #if CONFIG_LED_ILLUMINATOR_ENABLED
     enable_led(true);
@@ -263,31 +284,45 @@ static esp_err_t stream_handler(httpd_req_t *req)
 
     while (true)
     {
-        fb = esp_camera_fb_get();
-        if (!fb)
         {
-            log_e("Camera capture failed");
-            res = ESP_FAIL;
-        }
-        else
-        {
-            _timestamp.tv_sec = fb->timestamp.tv_sec;
-            _timestamp.tv_usec = fb->timestamp.tv_usec;
-            if (fb->format != PIXFORMAT_JPEG)
+            CamMutexGuard guard;
+            fb = esp_camera_fb_get();
+            if (!fb)
             {
-                bool jpeg_converted = frame2jpg(fb, 80, &_jpg_buf, &_jpg_buf_len);
-                esp_camera_fb_return(fb);
-                fb = NULL;
-                if (!jpeg_converted)
-                {
-                    log_e("JPEG compression failed");
-                    res = ESP_FAIL;
-                }
+                log_e("Camera capture failed");
+                res = ESP_FAIL;
             }
             else
             {
-                _jpg_buf_len = fb->len;
-                _jpg_buf = fb->buf;
+                _timestamp.tv_sec = fb->timestamp.tv_sec;
+                _timestamp.tv_usec = fb->timestamp.tv_usec;
+                if (fb->format != PIXFORMAT_JPEG)
+                {
+                    bool jpeg_converted = frame2jpg(fb, 80, &_jpg_buf, &_jpg_buf_len);
+                    esp_camera_fb_return(fb);
+                    fb = NULL;
+                    if (!jpeg_converted)
+                    {
+                        log_e("JPEG compression failed");
+                        res = ESP_FAIL;
+                    }
+                }
+                else
+                {
+                    _jpg_buf_len = fb->len;
+                    _jpg_buf = (uint8_t *)malloc(_jpg_buf_len);
+                    if (_jpg_buf)
+                    {
+                        memcpy(_jpg_buf, fb->buf, _jpg_buf_len);
+                    }
+                    else
+                    {
+                        log_e("Stream buffer alloc failed");
+                        res = ESP_FAIL;
+                    }
+                    esp_camera_fb_return(fb);
+                    fb = NULL;
+                }
             }
         }
         if (res == ESP_OK)
@@ -306,13 +341,7 @@ static esp_err_t stream_handler(httpd_req_t *req)
         {
             res = httpd_resp_send_chunk(req, (const char *)_jpg_buf, _jpg_buf_len);
         }
-        if (fb)
-        {
-            esp_camera_fb_return(fb);
-            fb = NULL;
-            _jpg_buf = NULL;
-        }
-        else if (_jpg_buf)
+        if (_jpg_buf)
         {
             free(_jpg_buf);
             _jpg_buf = NULL;
@@ -382,6 +411,10 @@ static esp_err_t cmd_handler(httpd_req_t *req)
     int val = atoi(value);
     log_i("%s = %d", variable, val);
     sensor_t *s = esp_camera_sensor_get();
+    if (!s) {
+        httpd_resp_send_500(req);
+        return ESP_FAIL;
+    }
     int res = 0;
 
     if (!strcmp(variable, "framesize")) {
@@ -440,6 +473,10 @@ static esp_err_t status_handler(httpd_req_t *req)
     static char json_response[1024];
 
     sensor_t *s = esp_camera_sensor_get();
+    if (!s) {
+        httpd_resp_send_500(req);
+        return ESP_FAIL;
+    }
     char *p = json_response;
     *p++ = '{';
 
@@ -511,6 +548,10 @@ static esp_err_t xclk_handler(httpd_req_t *req)
     free(buf);
     int xclk = atoi(_xclk);
     sensor_t *s = esp_camera_sensor_get();
+    if (!s) {
+        httpd_resp_send_500(req);
+        return ESP_FAIL;
+    }
     if (s->set_xclk(s, LEDC_TIMER_0, xclk)) return httpd_resp_send_500(req);
     httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
     return httpd_resp_send(req, NULL, 0);
@@ -530,6 +571,10 @@ static esp_err_t reg_handler(httpd_req_t *req)
     }
     free(buf);
     sensor_t *s = esp_camera_sensor_get();
+    if (!s) {
+        httpd_resp_send_500(req);
+        return ESP_FAIL;
+    }
     if (s->set_reg(s, atoi(_reg), atoi(_mask), atoi(_val))) return httpd_resp_send_500(req);
     httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
     return httpd_resp_send(req, NULL, 0);
@@ -548,6 +593,10 @@ static esp_err_t greg_handler(httpd_req_t *req)
     }
     free(buf);
     sensor_t *s = esp_camera_sensor_get();
+    if (!s) {
+        httpd_resp_send_500(req);
+        return ESP_FAIL;
+    }
     int res = s->get_reg(s, atoi(_reg), atoi(_mask));
     if (res < 0) return httpd_resp_send_500(req);
     char buffer[20];
@@ -577,6 +626,10 @@ static esp_err_t pll_handler(httpd_req_t *req)
     int pclk = parse_get_var(buf, "pclk", 0);
     free(buf);
     sensor_t *s = esp_camera_sensor_get();
+    if (!s) {
+        httpd_resp_send_500(req);
+        return ESP_FAIL;
+    }
     if (s->set_pll(s, bypass, mul, sys, root, pre, seld5, pclken, pclk)) return httpd_resp_send_500(req);
     httpd_resp_set_hdr(req, "Access-Control-Allow-Origin", "*");
     return httpd_resp_send(req, NULL, 0);
@@ -600,6 +653,10 @@ static esp_err_t win_handler(httpd_req_t *req)
     bool binning = parse_get_var(buf, "binning", 0) == 1;
     free(buf);
     sensor_t *s = esp_camera_sensor_get();
+    if (!s) {
+        httpd_resp_send_500(req);
+        return ESP_FAIL;
+    }
     if (s->set_res_raw(s, startX, startY, endX, endY, offsetX, offsetY, totalX, totalY, outputX, outputY, scale, binning)) {
         return httpd_resp_send_500(req);
     }

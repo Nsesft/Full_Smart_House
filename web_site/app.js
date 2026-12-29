@@ -2,7 +2,6 @@ const SUPABASE_URL = "https://rftleajtbfjouemmqozb.supabase.co";
 const SUPABASE_KEY = "sb_publishable_jbp0lP1iz7nh50Qmct9npQ_BY47aj6l";
 const POLL_INTERVAL_MS = 2500;
 
-// Defaults to mDNS hostname; can be overridden via ?cam=http://192.168.178.xxx
 const queryCamBase = new URLSearchParams(window.location.search).get("cam");
 const CAMERA_BASE_URL = (queryCamBase || "http://esp32cam.local").replace(/\/+$/, "");
 const CAMERA_STREAM_URL = `${CAMERA_BASE_URL}:81/stream`;

@@ -16,7 +16,6 @@
 #define LED_GPIO_NUM 4
 #endif
 
-// Set to 0 to run on live QVGA JPEG frames (1 is for zeroed PSRAM smoke test).
 #define TEST_DUMMY_INFERENCE 0
 
 constexpr const char *ssid = "Ziggo4754005";
@@ -26,6 +25,7 @@ void startCameraServer();
 void setupLedFlash(int pin);
 
 extern volatile bool isStreaming;
+SemaphoreHandle_t cam_mutex = nullptr;
 
 static uint8_t *snapshot_buf = nullptr;
 static size_t snapshot_cap = 0;
@@ -33,7 +33,6 @@ static size_t snapshot_cap = 0;
 static uint8_t *model_buf = nullptr;
 static size_t model_cap = 0;
 
-static SemaphoreHandle_t cam_mutex = nullptr;
 static TaskHandle_t detection_task_handle = nullptr;
 static const unsigned long DETECTION_INTERVAL_MS = 5000;
 static bool has_psram = false;
@@ -50,7 +49,7 @@ static void checkHeap(const char *stage) {
 
 static int ei_camera_get_data(size_t offset, size_t length, float *out_ptr) {
   const size_t total_pixels = EI_CLASSIFIER_INPUT_WIDTH * EI_CLASSIFIER_INPUT_HEIGHT;
-  if (offset >= total_pixels || model_buf == nullptr) {
+  if (out_ptr == nullptr || model_buf == nullptr || offset >= total_pixels) {
     return -1;
   }
   if (offset + length > total_pixels) {
@@ -68,7 +67,7 @@ static int ei_camera_get_data(size_t offset, size_t length, float *out_ptr) {
 }
 
 static bool ensure_psram_buf(uint8_t **buf, size_t *cap, size_t needed) {
-  if (needed == 0) {
+  if (needed == 0 || !has_psram) {
     return false;
   }
   const size_t padded = ((needed + 256 + 31) / 32) * 32;
@@ -76,11 +75,8 @@ static bool ensure_psram_buf(uint8_t **buf, size_t *cap, size_t needed) {
     return true;
   }
 
-  uint8_t *new_buf = nullptr;
-  if (has_psram) {
-    new_buf = static_cast<uint8_t *>(
-        heap_caps_aligned_alloc(32, padded, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
-  }
+  uint8_t *new_buf = static_cast<uint8_t *>(
+      heap_caps_aligned_alloc(32, padded, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
   if (!new_buf) {
     return false;
   }
@@ -121,10 +117,14 @@ static void connectWiFi() {
 
 static void printInferenceResult(const ei_impulse_result_t &result) {
 #if EI_CLASSIFIER_OBJECT_DETECTION == 1
+  if (result.bounding_boxes == nullptr || result.bounding_boxes_count == 0) {
+    Serial.println("No object detected");
+    return;
+  }
   bool found = false;
   for (uint32_t i = 0; i < result.bounding_boxes_count; i++) {
     const auto bb = result.bounding_boxes[i];
-    if (bb.value > 0.1f) {
+    if (bb.value > 0.1f && bb.label != nullptr) {
       found = true;
       Serial.printf("Detected: %s (%.2f) [x:%u, y:%u, w:%u, h:%u]\n",
                     bb.label, bb.value, bb.x, bb.y, bb.width, bb.height);
@@ -165,6 +165,10 @@ static void runCatDetectionOnce() {
   if (cam_mutex && xSemaphoreTake(cam_mutex, pdMS_TO_TICKS(250)) != pdTRUE) {
     return;
   }
+  if (isStreaming) {
+    if (cam_mutex) xSemaphoreGive(cam_mutex);
+    return;
+  }
 
   camera_fb_t *fb = esp_camera_fb_get();
   if (!fb) {
@@ -178,7 +182,7 @@ static void runCatDetectionOnce() {
   const pixformat_t fmt = fb->format;
   const size_t fb_len = fb->len;
 
-  if (w <= 0 || h <= 0 || fb_len == 0 || fmt != PIXFORMAT_JPEG) {
+  if (w <= 0 || h <= 0 || fb_len == 0 || fb->buf == nullptr || fmt != PIXFORMAT_JPEG) {
     esp_camera_fb_return(fb);
     if (cam_mutex) xSemaphoreGive(cam_mutex);
     Serial.printf("Invalid frame (w=%d, h=%d, len=%u, fmt=%d)\n",
@@ -320,7 +324,7 @@ void setup() {
   xTaskCreatePinnedToCore(
       detectionTask,
       "ei_detect",
-      16384,
+      32768,
       nullptr,
       2,
       &detection_task_handle,
